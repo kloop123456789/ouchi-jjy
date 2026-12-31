@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="data/map.css">
   <script defer src="jjy.js"></script>
   <script defer src="browser-audio.js"></script>
+  <script defer src="media-audio.js"></script>
+  <script defer src="screen-lock.js"></script>
   <script defer src="vendor/d3.v7.min.js"></script>
   <script defer src="vendor/topojson-client.min.js"></script>
   <script defer src="data/japan.js"></script>
@@ -132,6 +134,10 @@
           </div>
         </div>
       </div>
+      <div class="playback-info">
+        <label class="wav-option"><input id="wav" type="checkbox">WAVで再生<span id="wav-note">音が出ないときにお試しください</span></label>
+        <p id="wake" role="status" hidden></p>
+      </div>
       <p class="alert" id="alert" role="alert" hidden></p>
     </section>
 
@@ -159,7 +165,14 @@
         <summary>音が聞こえないとき</summary>
         <p id="route"></p>
         <p id="diagnostic"></p>
+        <p>iPhoneで「テスト音」も聞こえないときは、消音モードを解除し、コントロールセンターで音量と再生先を確認してください。再生先はiPhone本体のスピーカーを選びます。</p>
+        <p class="wav-help">それでも無音なら「WAVで再生」をオンにして、もう一度「テスト音」を押します。聞こえたら、そのまま「送信開始」を押してください。WAVの音量は再生前に調整します。</p>
         <p>時計用の音は約13.3 kHzまたは20 kHzで、耳には聞こえないことがあります。テスト音も聞こえなければ、端末の出力先、ミュート、アプリ別の音量を確認してください。</p>
+      </details>
+      <details>
+        <summary>再生中に画面が消えるとき</summary>
+        <p>このページを開いている間、再生中だけ画面の自動ロックを防ぎます。停止すると元に戻ります。低電力モードや電池残量などで使えない場合は、画面が暗くなる前に余白をタップしてください。</p>
+        <p>iPhoneではSafariで直接開き、送信中は画面をロックしたり、別のアプリに切り替えたりしないでください。</p>
       </details>
       <details>
         <summary>時計が受信しないとき</summary>

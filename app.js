@@ -12,6 +12,18 @@ let connected = !native;
 let pending = false;
 let outputWarning = '';
 
+const setScreenLock = createScreenLock(document, navigator, status => {
+  const wake = $('wake');
+  wake.hidden = status === 'off';
+  wake.classList.toggle('held', status === 'held');
+  wake.textContent = {
+    off: '',
+    held: '画面の自動ロックを防止中',
+    unavailable: '自動ロックを防げません。画面が暗くなる前に余白をタップしてください。',
+    unsupported: 'このブラウザでは自動ロックを防げません。画面を開いたままにしてください。'
+  }[status];
+});
+
 // Draw the recessed seven-segment clock without external fonts.
 const masks = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
 function svg(tag, attrs) {
@@ -140,9 +152,11 @@ function refresh() {
   globalThis.updateStationMap?.(station(), $('stations').disabled);
   $('check').disabled = disabled || sending;
   $('play').disabled = disabled || testing;
+  $('wav').disabled = disabled || sending || testing;
+  $('volume').disabled = $('wav').checked && (pending || sending || testing);
   if (sending || testing) document.body.dataset.playing = state.mode;
   else delete document.body.dataset.playing;
-  $('status').textContent = !connected ? '接続待ち' : sending ? '送信中' : testing ? 'テスト中' : '待機中';
+  $('status').textContent = !connected ? '接続待ち' : sending ? '送信中' : testing ? 'テスト中' : pending ? '準備中' : '待機中';
   $('hz').textContent = testing ? '880' : station() === 40 ? '13,333' : '20,000';
   $('play').querySelector('span').textContent = sending ? '送信停止' : '送信開始';
   $('play').querySelector('use').setAttribute('href', sending ? '#i-stop' : '#i-play');
@@ -154,6 +168,7 @@ function refresh() {
 function onState(next) {
   const previous = state;
   state = next;
+  setScreenLock(state.mode === 'signal' || state.mode === 'test');
   if (next.station) {
     document.querySelector('[name=station][value="' + next.station + '"]').checked = true;
     $('minutes').value = next.minutes;
@@ -197,6 +212,8 @@ async function outputInfo() {
 }
 
 const browser = native ? null : new BrowserAudio(onState);
+const media = native ? null : new MediaAudio(onState);
+const player = () => $('wav').checked ? media : browser;
 let events;
 if (native) {
   events = new EventSource('/events');
@@ -212,8 +229,9 @@ if (native) {
   window.addEventListener('focus', outputInfo);
 }
 window.addEventListener('pagehide', () => {
+  setScreenLock(false);
   events?.close();
-  browser?.stop();
+  player()?.stop();
 });
 window.addEventListener('pageshow', e => {
   if (e.persisted && native) location.reload();
@@ -226,16 +244,16 @@ async function toggle(mode) {
   try {
     if (state.mode !== 'idle') {
       if (native) await post({ action: 'stop' });
-      else browser.stop();
+      else player().stop();
     } else {
       const opts = { mode, station: station(), minutes: minutes(), volume: volume() };
-      if (native) {
-        await post({ action: 'start', ...opts });
-      } else {
-        await browser.start(opts);
-      }
+      // 音声と画面ロックの両方をタップ直後に開始する。
+      const starting = native ? post({ action: 'start', ...opts }) : player().start(opts);
+      setScreenLock(true);
+      await starting;
     }
   } catch (err) {
+    setScreenLock(state.mode !== 'idle');
     showError(native ? '音声サービスに接続できません。start.sh を開き直してください。' : err.message);
   } finally {
     pending = false;
@@ -260,11 +278,17 @@ $('volume').oninput = () => {
 };
 $('check').onclick = () => toggle('test');
 $('play').onclick = () => toggle('signal');
+$('wav').onchange = () => {
+  $('wav-note').textContent = $('wav').checked ? '音量は再生前に調整してください' : '音が出ないときにお試しください';
+  $('hint').textContent = $('wav').checked ? '「テスト音」をもう一度押して、音が出るかお試しください。' : defaultHint;
+  showError();
+};
 $('stations').onchange = refresh;
 $('minutes').onchange = refresh;
 $('howto').onclick = () => {
   $('route').textContent = native ? 'Linuxの標準出力先に直接再生します（PipeWire / PulseAudio）。'
-    : 'ブラウザの音声出力を使っています。Linuxでは start.sh から直接再生もできます。';
+    : $('wav').checked ? 'ブラウザのメディアプレーヤーでWAVを再生します。'
+    : 'ブラウザのWeb Audioで再生します。';
   outputInfo();
   $('help').showModal();
 };

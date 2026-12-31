@@ -2,6 +2,21 @@
 (() => {
   'use strict';
 
+  // iOS の消音モードで Web Audio が消音されるのを防ぐ。設定は再生中だけ変更する。
+  function usePlaybackSession() {
+    try {
+      const session = navigator.audioSession;
+      if (!session || session.type === 'playback') return;
+      const previous = session.type;
+      session.type = 'playback';
+      return () => {
+        try {
+          if (session.type === 'playback') session.type = previous;
+        } catch { /* ブラウザがすでにセッションを終了している場合 */ }
+      };
+    } catch { /* 非対応の環境では通常の Web Audio を使用 */ }
+  }
+
   // ブラウザの発振器は 20 kHz 付近で減衰する場合がある。正弦波を直接作り、
   // どちらの局でも周期数が整数になる 3 秒単位で位相を連続させる。
   function carrier(ctx, hz) {
@@ -46,13 +61,17 @@
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Context) throw new Error('このブラウザは Web Audio に対応していません。');
 
+      // タップの処理中にセッションの設定、AudioContext の作成と resume を行う。
+      const restoreSession = usePlaybackSession();
       let ctx;
       try {
         ctx = new Context({ latencyHint: 'interactive' });
       } catch {
+        restoreSession?.();
         throw new Error('音声出力を開けません。OS の出力先を確認してください。');
       }
       this.ctx = ctx;
+      this.restoreSession = restoreSession;
       this.volume = volume;
 
       let timeout;
@@ -101,14 +120,15 @@
         this.source = source;
         source.start(begin);
         source.stop(begin + seconds);
-        // スリープからの復帰などで、事前に作った時刻情報が古くなったら停止する。
-        if (!test) {
-          this.clockCheck = setInterval(() => {
-            if (Math.abs(Date.now() - clockOrigin - ctx.currentTime * 1000) > 1000) {
-              this.stop('PCの時刻が変化したか、音声が中断しました。もう一度開始してください。');
-            }
-          }, 1000);
-        }
+        // Safari では running のまま音声の時計が止まり、onended が来ないことがある。
+        // 古い時刻の送信を防ぎ、テスト音で停止した場合も再試行できるようにする。
+        this.clockCheck = setInterval(() => {
+          if (this.ctx !== ctx) return;
+          const now = Date.now();
+          if (Math.abs(now - clockOrigin - ctx.currentTime * 1000) > 1000 || now > endsAt + 1000) {
+            this.stop('音声が止まったか、端末の時刻が変わりました。画面を開いたまま、もう一度お試しください。');
+          }
+        }, 1000);
         this.onState({ mode, startedAt, endsAt, rate: ctx.sampleRate });
       } catch (cause) {
         if (this.ctx !== ctx) return;
@@ -137,6 +157,8 @@
         ctx.close().catch(() => {});
       }
       this.ctx = this.level = this.source = null;
+      this.restoreSession?.();
+      this.restoreSession = null;
       this.onState({ mode: 'idle', startedAt: 0, endsAt: 0, rate: ctx.sampleRate, error });
     }
   };

@@ -197,6 +197,17 @@ input[type="range"]::-moz-range-thumb {
 .actions button:enabled:active { transform: translateY(2px); box-shadow: inset 0 1px 3px #0002; }
 .actions button:disabled { opacity: .55; }
 [data-playing="signal"] .primary { background: linear-gradient(#38434b,#283139); border-color: #25313a; box-shadow: 0 2px 0 #141f27, 0 3px 5px #16253125; }
+.playback-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 22px; }
+.wav-option {
+  display: flex; align-items: center; gap: 8px; margin-top: 9px; padding-block: 6px;
+  font-size: 14px; font-weight: 700; color: #353e47; cursor: pointer;
+}
+.wav-option input { margin: 0; width: 18px; height: 18px; accent-color: #dc511d; cursor: pointer; }
+#wav-note { font-size: 13px; color: #59636d; font-weight: 400; }
+[data-native] .wav-option, [data-native] .wav-help { display: none; }
+#volume:disabled { opacity: .5; cursor: default; }
+#wake { margin-top: 9px; font-size: 13px; line-height: 1.6; text-align: center; color: #914015; }
+#wake.held { color: #166557; }
 .alert { margin-top: 20px; font-size: 14px; color: #af3612; }
 aside { margin: 23px 0 0; display: flex; justify-content: center; gap: 11px; font-size: 13px; line-height: 1.9; color: #606872; }
 aside svg { margin-top: 3px; width: 18px; height: 18px; }
@@ -288,12 +299,17 @@ summary { cursor: pointer; font-size: 15px; font-weight: 700; }
   .actions { gap: 10px; grid-template-columns: 1fr 1.5fr; }
   .actions button { height: 54px; font-size: 14px; gap: 6px; }
   .actions .primary { font-size: 16px; }
+  .wav-option { font-size: 13px; gap: 6px; }
+  #wav-note { font-size: 12px; }
+  #wake { margin: 0 5px 3px; }
   aside { font-size: 12px; margin: 17px 7px 0; line-height: 1.7; }
   aside p + p { margin-top: 5px; }
   .help-body { padding: 20px; }
 }
 @media (max-width: 370px) {
   main { width: 96%; }
+  .wav-option { flex-wrap: wrap; justify-content: center; gap: 3px 6px; }
+  #wav-note { width: 100%; text-align: center; }
   .guide svg,.location { display: none; }
   .telemetry { gap: 7px; }
   .display { padding-inline: 11px; }

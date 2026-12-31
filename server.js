@@ -10,7 +10,7 @@ const { NativeAudio } = require('./native-audio.js');
 
 const assets = new Map();
 for (const name of [
-  'index.html', 'style.css', 'app.js', 'browser-audio.js', 'jjy.js', 'radio.svg',
+  'index.html', 'style.css', 'app.js', 'browser-audio.js', 'media-audio.js', 'screen-lock.js', 'jjy.js', 'radio.svg',
   'station-map.js', 'data/japan.js', 'data/map.css', 'vendor/d3.v7.min.js', 'vendor/topojson-client.min.js'
 ]) {
   const type = { html: 'text/html', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml' }[name.split('.').pop()];
