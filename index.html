@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#edeff1">
+  <title>おうち時刻局 | 電波時計の時刻合わせ（JJY）</title>
+  <meta name="description" content="おうち時刻局は、スピーカーを使って日本の電波時計の時刻を合わせるアプリです。福島局（40 kHz）と九州局（60 kHz）のJJY信号に対応しています。">
+  <link rel="icon" href="radio.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="data/map.css">
+  <script defer src="jjy.js"></script>
+  <script defer src="browser-audio.js"></script>
+  <script defer src="vendor/d3.v7.min.js"></script>
+  <script defer src="vendor/topojson-client.min.js"></script>
+  <script defer src="data/japan.js"></script>
+  <script defer src="station-map.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-2-6-2.6-10-1v14c4-1.6 8-1 10 1 2-2 6-2.6 10-1V5c-4-1.6-8-1-10 1Zm0 0v14"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 17h4V7h7v10h5V7h4"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="10" r="2"/><path d="m12 12-4 10m4-10 4 10M9.5 18h5M7.8 5.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 3a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4M12 2v3m6.5 2L20 5.5M12 9v5l3 1.5"/><circle cx="12" cy="14" r="8.3"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M5.5 4.8C5.5 3.2 7 2.4 8.3 3.2l12.2 7.2a1.86 1.86 0 0 1 0 3.2L8.3 20.8c-1.3.8-2.8 0-2.8-1.6z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10m4.5-7v4" stroke-width="2.2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5m0-9v.4" stroke-width="2.3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <main>
+    <header>
+      <h1><img src="radio.svg" alt="" width="37" height="37">おうち時刻局</h1>
+      <button class="guide" id="howto" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-book"/></svg>詳しい使い方</button>
+    </header>
+
+    <ol class="quick-start" aria-label="電波時計の合わせ方">
+      <li>
+        <b>「テスト音」で音を確認</b>
+        <p>イヤホンを外し、音量は小さめに。</p>
+      </li>
+      <li>
+        <b>時計をスピーカーに近づける</b>
+        <p>両局対応の時計なら、まず福島を選びます。</p>
+      </li>
+      <li>
+        <b>「送信開始」を押す</b>
+        <p>時計で「強制受信」を始め、このまま数分待ちます。</p>
+      </li>
+    </ol>
+
+    <section class="unit" aria-label="電波時計の時刻合わせ">
+      <div class="display">
+        <div class="readouts">
+          <section class="clock">
+            <div class="caption">
+              <h2>日本標準時 <span class="jst">JST</span></h2>
+              <span id="today"></span>
+            </div>
+            <time id="digital" aria-label="現在時刻">
+              <svg id="digits" viewBox="0 0 446 100" aria-hidden="true"></svg>
+            </time>
+          </section>
+          <section class="signal">
+            <div class="caption">
+              <h2><svg><use href="#i-wave"/></svg>タイムコード<span class="span-label">10秒間</span></h2>
+              <span id="code"></span>
+            </div>
+            <div class="scope"><canvas aria-label="現在時刻を含む10秒間のJJY波形" id="wave"></canvas></div>
+          </section>
+        </div>
+        <div class="telemetry">
+          <div class="status" role="status"><i></i><span id="status">待機中</span></div>
+          <span class="divider"></span>
+          <div><span class="output-label">出力周波数</span><strong id="hz">13,333</strong> Hz</div>
+          <div class="site-detail">送信所所在地<span id="place" aria-live="polite"></span></div>
+          <div class="countdown">残り <strong id="remaining">05:00</strong></div>
+        </div>
+        <div class="progress" id="progress"></div>
+      </div>
+
+      <div class="console">
+        <section class="station-map" aria-labelledby="map-title">
+          <h2 id="map-title"><svg aria-hidden="true"><use href="#i-pin"/></svg>標準電波送信所</h2>
+          <svg id="japan" viewBox="0 0 480 316" role="group" aria-label="日本地図から送信所を選択"></svg>
+        </section>
+        <div class="controls">
+          <div class="settings">
+            <fieldset id="stations">
+              <legend><svg><use href="#i-radio"/></svg>送信周波数</legend>
+              <div class="frequencies">
+                <label>
+                  <input type="radio" name="station" value="40" checked>
+                  <span class="choice"><span class="dot"></span><strong>40 <small>kHz</small></strong><span class="location">福島</span></span>
+                </label>
+                <label>
+                  <input type="radio" name="station" value="60">
+                  <span class="choice"><span class="dot"></span><strong>60 <small>kHz</small></strong><span class="location">九州</span></span>
+                </label>
+              </div>
+            </fieldset>
+            <div class="duration">
+              <label for="minutes"><svg><use href="#i-timer"/></svg>自動停止</label>
+              <div class="select">
+                <select id="minutes">
+                  <option value="3">3 分後</option>
+                  <option value="5" selected>5 分後</option>
+                  <option value="10">10 分後</option>
+                  <option value="15">15 分後</option>
+                </select>
+                <svg><use href="#i-chevron"/></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="volume">
+            <label for="volume"><svg><use href="#i-volume"/></svg>音量</label>
+            <div class="slider">
+              <input type="range" min="1" max="100" value="35" id="volume">
+            </div>
+            <output for="volume" id="level">35<small>%</small></output>
+          </div>
+
+          <div class="actions">
+            <button id="check"><svg aria-hidden="true"><use href="#i-audio"/></svg><span>テスト音</span></button>
+            <button id="play" class="primary"><svg aria-hidden="true"><use href="#i-play"/></svg><span>送信開始</span></button>
+          </div>
+        </div>
+      </div>
+      <p class="alert" id="alert" role="alert" hidden></p>
+    </section>
+
+    <aside>
+      <svg><use href="#i-info"/></svg>
+      <div>
+        <p id="hint">この端末の時刻を使います。時刻が正しいことを確認してください。</p>
+        <p>高い音が出ます。イヤホンは耳から外し、音量は小さめからお試しください。</p>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <div class="help-body">
+      <div class="help-title">
+        <h2 id="help-title">電波時計の合わせ方</h2>
+        <button id="close" aria-label="閉じる"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <ol>
+        <li><b>スピーカーの音を確認</b><p>音量を小さめにして「テスト音」を押します。1秒間の「ピー」という音が聞こえれば、音声の再生はできています。イヤホンは装着しないでください。</p></li>
+        <li><b>時計をスピーカーのすぐそばに置く</b><p>両局対応の時計なら、まず40 kHzを選びます。時刻はこの端末の時計を日本時間に換算して使うので、端末の自動時刻設定を確認してください。</p></li>
+        <li><b>送信を開始し、時計を強制受信モードに</b><p>画面を開いたまま数分待ちます。受信できたら「送信停止」を押してください。結果は時計の受信表示で確認します。</p></li>
+      </ol>
+      <details>
+        <summary>音が聞こえないとき</summary>
+        <p id="route"></p>
+        <p id="diagnostic"></p>
+        <p>時計用の音は約13.3 kHzまたは20 kHzで、耳には聞こえないことがあります。テスト音も聞こえなければ、端末の出力先、ミュート、アプリ別の音量を確認してください。</p>
+      </details>
+      <details>
+        <summary>時計が受信しないとき</summary>
+        <p>スピーカーの位置に合わせて時計を近づけ、向きを90度変えてみてください。両局対応なら60 kHzも試せます。内蔵スピーカーで難しい場合は、有線イヤホンを耳から外して時計のそばに置きます。</p>
+        <p>時計はスピーカーや配線の電流によって生じる微弱な高調波を受信します。出力機器や時計の組み合わせによっては、音が出ても受信できません。</p>
+      </details>
+      <details>
+        <summary>送信所の所在地と地図の出典</summary>
+        <p>地図のマーカーや局名を押すと、再現する周波数を切り替えられます。オレンジ色は選択中の送信所を示します。円は受信可能範囲を表すものではありません。</p>
+        <p><a href="https://jjy.nict.go.jp/LFstation/otakado/index.html" target="_blank" rel="noopener">福島局（40 kHz）</a>は福島県田村市と川内村の境にある、おおたかどや山の山頂付近です。</p>
+        <p><a href="https://jjy.nict.go.jp/LFstation/hagane/index.html" target="_blank" rel="noopener">九州局（60 kHz）</a>は佐賀県佐賀市と福岡県糸島市の境にある、はがね山の山頂付近です。</p>
+        <p>送信所の位置は情報通信研究機構（NICT）の公表値を使用しました。日本地図は国土地理院の<a href="https://www.gsi.go.jp/kankyochiri/gm_jpn.html" target="_blank" rel="noopener">地球地図日本</a>を基にした<a href="https://github.com/dataofjapan/land" target="_blank" rel="noopener">Data of Japan</a>のデータを加工して作成しました。</p>
+      </details>
+    </div>
+  </dialog>
+</body>
+</html>

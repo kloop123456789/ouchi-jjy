@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=おうち時刻局
+Comment=スピーカーから電波時計の時刻合わせ信号を再生します
+Icon=audio-speakers
+Exec=sh -c "dir=\\$(dirname \\"\\$1\\") && exec \\"\\$dir/start.sh\\"" ouchi-jjy %k
+Terminal=false
+Categories=Utility;Clock;

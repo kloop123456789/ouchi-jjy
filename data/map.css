@@ -1,0 +1,7 @@
+/* Generated from tools/map.mss */
+.station-map { background-color: #edf4f7; }
+#japan .graticule { stroke: #89acbf; stroke-opacity: 0.27; stroke-width: 0.65; }
+#japan .prefecture { fill: #91adbe; }
+#japan .selected { fill: #ff955c; }
+#japan .boundaries { stroke: #ffffff; stroke-linejoin: round; stroke-opacity: 0.88; stroke-width: 0.85; }
+#japan .coast { stroke: #6189a2; stroke-linejoin: round; stroke-opacity: 0.8; stroke-width: 0.5; }
